@@ -1,13 +1,13 @@
 
 import { NavLink, Link } from "react-router-dom";
 
-function Navbar() {
+function Navbar({ theme, toggleTheme }) {
   return (
     <header className="site-header">
       <nav className="navbar container">
         <Link className="brand" to="/">
           <span className="brand-icon">☀</span>
-          WeatherWise
+          <span>WeatherWise</span>
         </Link>
 
         <div className="nav-links">
@@ -28,6 +28,15 @@ function Navbar() {
           }>
             Contact
           </NavLink>
+
+          <button
+            className="theme-toggle"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+          >
+            {theme === "light" ? "🌙 Dark" : "☀️ Light"}
+          </button>
         </div>
       </nav>
     </header>

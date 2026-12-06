@@ -8,43 +8,33 @@ function Contact() {
     message: ""
   });
 
-  const [submitted, setSubmitted] = useState(false);
+  const [success, setSuccess] = useState("");
 
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value
-    }));
-
-    setSubmitted(false);
+  function handleChange(e) {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+    setSuccess("");
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  function handleSubmit(e) {
+    e.preventDefault();
 
     try {
-      const existingMessages = JSON.parse(
+      const previousMessages = JSON.parse(
         localStorage.getItem("contact-messages") || "[]"
       );
 
       const newMessage = {
         id: Date.now(),
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        message: formData.message.trim(),
-        date: new Date().toLocaleString()
+        ...formData,
+        date: new Date().toISOString()
       };
-
-      const updatedMessages = [
-        ...existingMessages,
-        newMessage
-      ];
 
       localStorage.setItem(
         "contact-messages",
-        JSON.stringify(updatedMessages)
+        JSON.stringify([...previousMessages, newMessage])
       );
 
       setFormData({
@@ -53,89 +43,83 @@ function Contact() {
         message: ""
       });
 
-      setSubmitted(true);
-
-    } catch (error) {
-      alert("Unable to save your message. Please try again.");
+      setSuccess("Your message has been saved successfully!");
+    } catch {
+      setSuccess("Unable to save your message. Please try again.");
     }
   }
 
   return (
     <section className="page container narrow-page">
+      <div className="page-heading">
+        <p className="eyebrow">GET IN TOUCH</p>
+        <h1>Contact Us</h1>
+        <p className="lead">
+          Have a question or suggestion? Send us a message.
+        </p>
+      </div>
 
-      <p className="eyebrow">GET IN TOUCH</p>
-
-      <h1>Contact Us</h1>
-
-      <p className="lead">
-        Have a question or suggestion about WeatherWise?
-        Please complete the form below to contact us.
-      </p>
-
-      <form
-        className="contact-form content-card"
-        onSubmit={handleSubmit}
-      >
-
-        <div className="form-field">
-          <label htmlFor="name">Full Name</label>
-
-          <input
-            id="name"
-            name="name"
-            type="text"
-            placeholder="Enter your full name"
-            value={formData.name}
-            onChange={handleChange}
-            autoComplete="name"
-            required
-          />
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="email">Email Address</label>
-
-          <input
-            id="email"
-            name="email"
-            type="email"
-            placeholder="Enter your email address"
-            value={formData.email}
-            onChange={handleChange}
-            autoComplete="email"
-            required
-          />
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="message">Your Message</label>
-
-          <textarea
-            id="message"
-            name="message"
-            rows="6"
-            placeholder="Write your message here..."
-            value={formData.message}
-            onChange={handleChange}
-            required
-          />
-        </div>
-
-        <button
-          className="primary-button"
-          type="submit"
-        >
-          Submit Message
-        </button>
-
-        {submitted && (
-          <p className="success-message" role="status">
-            Your message has been submitted successfully!
+      <div className="contact-layout">
+        <div className="content-card contact-info">
+          <span className="contact-icon">✉️</span>
+          <h2>We would love to hear from you.</h2>
+          <p>
+            Use the contact form to share your feedback,
+            questions or suggestions about WeatherWise.
           </p>
-        )}
+        </div>
 
-      </form>
+        <form className="content-card contact-form" onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label htmlFor="name">Full Name</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              placeholder="Enter your name"
+              value={formData.name}
+              onChange={handleChange}
+              required
+            />
+          </div>
 
+          <div className="form-group">
+            <label htmlFor="email">Email Address</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              placeholder="Enter your email"
+              value={formData.email}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="message">Your Message</label>
+            <textarea
+              id="message"
+              name="message"
+              rows="5"
+              placeholder="Write your message here..."
+              value={formData.message}
+              onChange={handleChange}
+              required
+            />
+          </div>
+
+          <button type="submit" className="primary-button">
+            Send Message →
+          </button>
+
+          {success && (
+            <p className="success-message" role="status">
+              {success}
+            </p>
+          )}
+        </form>
+      </div>
     </section>
   );
 }

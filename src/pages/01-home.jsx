@@ -1,60 +1,41 @@
 
 import { useEffect, useState } from "react";
 
-const CITIES = [
+const cities = [
   { name: "Kathmandu", country: "Nepal", latitude: 27.7172, longitude: 85.3240 },
-  { name: "London", country: "UK", latitude: 51.5072, longitude: -0.1276 },
+  { name: "London", country: "United Kingdom", latitude: 51.5072, longitude: -0.1276 },
   { name: "Tokyo", country: "Japan", latitude: 35.6762, longitude: 139.6503 },
-  { name: "New York", country: "USA", latitude: 40.7128, longitude: -74.0060 },
+  { name: "New York", country: "United States", latitude: 40.7128, longitude: -74.0060 },
   { name: "Sydney", country: "Australia", latitude: -33.8688, longitude: 151.2093 },
   { name: "Dubai", country: "UAE", latitude: 25.2048, longitude: 55.2708 }
 ];
 
-const WEATHER_CODES = {
-  0: ["Clear Sky", "☀️"],
-  1: ["Mainly Clear", "🌤️"],
-  2: ["Partly Cloudy", "⛅"],
-  3: ["Overcast", "☁️"],
-  45: ["Fog", "🌫️"],
-  48: ["Fog", "🌫️"],
-  51: ["Light Drizzle", "🌦️"],
-  53: ["Drizzle", "🌦️"],
-  55: ["Heavy Drizzle", "🌧️"],
-  61: ["Slight Rain", "🌦️"],
-  63: ["Moderate Rain", "🌧️"],
-  65: ["Heavy Rain", "🌧️"],
-  71: ["Light Snow", "🌨️"],
-  73: ["Snow", "❄️"],
-  75: ["Heavy Snow", "❄️"],
-  80: ["Rain Showers", "🌦️"],
-  81: ["Rain Showers", "🌧️"],
-  82: ["Heavy Rain Showers", "⛈️"],
-  95: ["Thunderstorm", "⛈️"],
-  96: ["Thunderstorm", "⛈️"],
-  99: ["Severe Thunderstorm", "⛈️"]
-};
+function getWeatherInfo(code) {
+  if (code === 0) return { label: "Clear Sky", icon: "☀️" };
+  if (code === 1) return { label: "Mainly Clear", icon: "🌤️" };
+  if (code === 2) return { label: "Partly Cloudy", icon: "⛅" };
+  if (code === 3) return { label: "Overcast", icon: "☁️" };
+  if ([45, 48].includes(code)) return { label: "Foggy", icon: "🌫️" };
+  if ([51, 53, 55, 56, 57].includes(code)) return { label: "Drizzle", icon: "🌦️" };
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { label: "Rainy", icon: "🌧️" };
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: "Snowy", icon: "❄️" };
+  if ([95, 96, 99].includes(code)) return { label: "Thunderstorm", icon: "⛈️" };
+  return { label: "Unknown", icon: "🌡️" };
+}
 
 function Home() {
-  const [cityName, setCityName] = useState("Kathmandu");
-
+  const [city, setCity] = useState(cities[0]);
   const [unit, setUnit] = useState(
     () => localStorage.getItem("weather-unit") || "celsius"
   );
-
   const [weather, setWeather] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
 
-  const selectedCity =
-    CITIES.find((city) => city.name === cityName) || CITIES[0];
-
-  // Save temperature preference in Local Storage
   useEffect(() => {
     localStorage.setItem("weather-unit", unit);
   }, [unit]);
 
-  // Fetch live weather data
   useEffect(() => {
     const controller = new AbortController();
 
@@ -62,40 +43,29 @@ function Home() {
       setLoading(true);
       setError("");
 
-      const url = new URL(
-        "https://api.open-meteo.com/v1/forecast"
-      );
-
-      url.search = new URLSearchParams({
-        latitude: selectedCity.latitude,
-        longitude: selectedCity.longitude,
-        current:
-          "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
-        temperature_unit:
-          unit === "celsius" ? "celsius" : "fahrenheit",
-        wind_speed_unit: "kmh",
-        timezone: "auto"
-      }).toString();
-
       try {
+        const url = new URL("https://api.open-meteo.com/v1/forecast");
+
+        url.search = new URLSearchParams({
+          latitude: city.latitude,
+          longitude: city.longitude,
+          current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
+          timezone: "auto"
+        }).toString();
+
         const response = await fetch(url, {
           signal: controller.signal
         });
 
         if (!response.ok) {
-          throw new Error("Unable to fetch weather data.");
+          throw new Error("Unable to fetch weather information.");
         }
 
         const data = await response.json();
-
-        if (!data.current) {
-          throw new Error("Weather data is unavailable.");
-        }
-
         setWeather(data.current);
       } catch (err) {
         if (err.name !== "AbortError") {
-          setError(err.message);
+          setError("Unable to load weather. Please check your internet connection and try again.");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -107,62 +77,59 @@ function Home() {
     fetchWeather();
 
     return () => controller.abort();
-  }, [
-    selectedCity.latitude,
-    selectedCity.longitude,
-    unit,
-    retry
-  ]);
+  }, [city]);
 
-  const description = weather
-    ? WEATHER_CODES[weather.weather_code] || [
-        "Weather Unavailable",
-        "🌡️"
-      ]
+  const temperature = (value) => {
+    if (unit === "fahrenheit") {
+      return (value * 9 / 5 + 32).toFixed(1);
+    }
+    return value.toFixed(1);
+  };
+
+  const unitSymbol = unit === "celsius" ? "°C" : "°F";
+  const weatherInfo = weather
+    ? getWeatherInfo(weather.weather_code)
     : null;
-
-  const symbol = unit === "celsius" ? "°C" : "°F";
 
   return (
     <section className="page container">
-
       <div className="hero">
         <div>
-          <p className="eyebrow">LIVE WEATHER DASHBOARD</p>
-          <h1>Weather, Wherever You Are.</h1>
-          <p className="hero-copy">
-            Check current weather conditions for cities around the world.
+          <p className="eyebrow">WEATHER DASHBOARD</p>
+          <h1>Weather around the world.</h1>
+          <p className="lead">
+            Check current weather conditions in your favourite cities.
           </p>
         </div>
 
-        <div className="sun-art">🌤️</div>
+        <div className="hero-icon">🌤️</div>
       </div>
 
-      <div className="controls-card">
-
-        <div className="field-group">
-          <label htmlFor="city-select">Choose a City</label>
-
+      <div className="weather-controls">
+        <div className="control-group">
+          <label htmlFor="city">Select City</label>
           <select
-            id="city-select"
-            value={cityName}
-            onChange={(e) => setCityName(e.target.value)}
+            id="city"
+            value={city.name}
+            onChange={(e) => {
+              const selected = cities.find(
+                (item) => item.name === e.target.value
+              );
+              setCity(selected);
+            }}
           >
-            {CITIES.map((city) => (
-              <option key={city.name} value={city.name}>
-                {city.name}, {city.country}
+            {cities.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.name}, {item.country}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="field-group">
-          <label htmlFor="unit-select">
-            Temperature Unit
-          </label>
-
+        <div className="control-group">
+          <label htmlFor="unit">Temperature Unit</label>
           <select
-            id="unit-select"
+            id="unit"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
           >
@@ -170,35 +137,21 @@ function Home() {
             <option value="fahrenheit">Fahrenheit (°F)</option>
           </select>
         </div>
-
-      </div>
-
-      <div className="weather-heading">
-        <div>
-          <p className="eyebrow">CURRENT CONDITIONS</p>
-          <h2>
-            {selectedCity.name}, {selectedCity.country}
-          </h2>
-        </div>
-
-        <span className="live-label">
-          <span className="live-dot"></span>
-          Live Data
-        </span>
       </div>
 
       {loading && (
         <div className="status-card">
-          Loading current weather...
+          <div className="loader"></div>
+          <p>Loading weather information...</p>
         </div>
       )}
 
       {error && (
-        <div className="error-card" role="alert">
-          {error}
+        <div className="status-card error-card">
+          <p>{error}</p>
           <button
-            className="text-button"
-            onClick={() => setRetry((count) => count + 1)}
+            className="primary-button"
+            onClick={() => setCity({ ...city })}
           >
             Try Again
           </button>
@@ -207,71 +160,58 @@ function Home() {
 
       {!loading && !error && weather && (
         <>
-          <div className="weather-card">
-
-            <div className="main-weather">
-              <span className="weather-emoji">
-                {description[1]}
-              </span>
-
-              <div>
-                <p className="temperature">
-                  {Math.round(weather.temperature_2m)}
-                  {symbol}
-                </p>
-
-                <p className="condition">
-                  {description[0]}
-                </p>
+          <div className="weather-main-card">
+            <div>
+              <p className="eyebrow">CURRENT WEATHER</p>
+              <h2>{city.name}, {city.country}</h2>
+              <div className="temperature">
+                {temperature(weather.temperature_2m)}
+                <span>{unitSymbol}</span>
               </div>
+              <p className="weather-condition">{weatherInfo.label}</p>
+              <p className="muted">
+                Feels like {temperature(weather.apparent_temperature)}{unitSymbol}
+              </p>
             </div>
 
-            <p className="feels-like">
-              Feels Like: {Math.round(weather.apparent_temperature)}
-              {symbol}
-            </p>
+            <div className="weather-big-icon">
+              {weatherInfo.icon}
+            </div>
+          </div>
 
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">WEATHER DETAILS</p>
+              <h2>Today's Conditions</h2>
+            </div>
           </div>
 
           <div className="metrics-grid">
-
-            <article className="metric-card">
+            <div className="metric-card">
               <span className="metric-icon">💧</span>
-              <p className="metric-label">Humidity</p>
-              <p className="metric-value">
-                {weather.relative_humidity_2m}%
-              </p>
-            </article>
+              <p className="muted">Humidity</p>
+              <h3>{weather.relative_humidity_2m}%</h3>
+            </div>
 
-            <article className="metric-card">
-              <span className="metric-icon">💨</span>
-              <p className="metric-label">Wind Speed</p>
-              <p className="metric-value">
-                {weather.wind_speed_10m} km/h
-              </p>
-            </article>
+            <div className="metric-card">
+              <span className="metric-icon">🌬️</span>
+              <p className="muted">Wind Speed</p>
+              <h3>{weather.wind_speed_10m} km/h</h3>
+            </div>
 
-            <article className="metric-card">
+            <div className="metric-card">
               <span className="metric-icon">🌡️</span>
-              <p className="metric-label">Feels Like</p>
-              <p className="metric-value">
-                {Math.round(weather.apparent_temperature)}
-                {symbol}
-              </p>
-            </article>
-
+              <p className="muted">Feels Like</p>
+              <h3>{temperature(weather.apparent_temperature)}{unitSymbol}</h3>
+            </div>
           </div>
 
-          <p className="updated-note">
-            Local Observation Time: {weather.time?.replace("T", " ")}
+          <p className="data-note">
+            Last updated: {weather.time.replace("T", " ")}
+            {" "}· Data provided by Open-Meteo
           </p>
         </>
       )}
-
-      <p className="data-credit">
-        Weather information provided by Open-Meteo.
-      </p>
-
     </section>
   );
 }
